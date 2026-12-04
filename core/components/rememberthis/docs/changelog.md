@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-04
+
+### Added
+
+- Add `rememberthis.where` system setting
+
+### Security
+
+- Store cookie lists on the server (existing lists are reset once)
+- Fix access to unpublished resources and cross site scripting in links
+
+### Fixed
+
+- Various bugs in saving, displaying and linking lists
+- Failed AJAX requests, error log output and the `language` and `ajaxLoaderImg` settings
+- Store long lists in the database
+- Save database lists in AJAX requests
+
 ## [2.4.1] - 2025-05-21
 
 ### Added

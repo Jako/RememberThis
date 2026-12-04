@@ -1,6 +1,6 @@
-.rememberload{left:.25em;position:relative}.rememberitem{position:relative}.rememberitem .title{margin-right:1.5em}.rememberitem .rememberdelete,.rememberitem .rememberload{display:block;position:absolute;right:0;top:0}.rememberitem .rememberload{left:auto}
+.rememberload{left:.25em}.rememberitem,.rememberload{position:relative}.rememberitem .title{margin-right:1.5em}.rememberitem .rememberdelete,.rememberitem .rememberload{display:block;position:absolute;right:0;top:0}.rememberitem .rememberload{left:auto}
 /*!
  * RememberThis - Remember List for xPDO Objects
- * Version: 2.2.3
- * Build date: 2020-06-09
+ * Version: 2.5.0
+ * Build date: 2026-12-04
  */

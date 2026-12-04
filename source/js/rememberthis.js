@@ -129,6 +129,9 @@
                     if (data.debug) {
                         $('.rememberdebug').html(data.debug);
                     }
+                },
+                error: function () {
+                    $('.rememberload').remove();
                 }
             });
         },
@@ -173,6 +176,10 @@
                     if (data.debug) {
                         $('.rememberdebug').html(data.debug);
                     }
+                },
+                error: function () {
+                    $('.rememberload').remove();
+                    $(elem).show();
                 }
             });
         }

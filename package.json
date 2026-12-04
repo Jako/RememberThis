@@ -4,7 +4,7 @@
   "description": "Remember List for xPDO Objects",
   "author": "Thomas Jakobi <office@treehillstudio.com>",
   "private": true,
-  "version": "2.4.1",
+  "version": "2.5.0",
   "phpversion": "7.2",
   "modxversion": "2.6",
   "startYear": "2008",

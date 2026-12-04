@@ -20,7 +20,7 @@ class RememberThisAdd extends Snippet
         return [
             'addTpl' => $this->modx->getOption('rememberthis.addTpl'),
             'tplPath' => $this->modx->getOption('rememberthis.tplPath'),
-            'addId::int' => (isset($this->modx->resource)) ? $this->modx->resource->get('id') : 0
+            'addId' => (isset($this->modx->resource)) ? $this->modx->resource->get('id') : 0
         ];
     }
 
@@ -33,6 +33,9 @@ class RememberThisAdd extends Snippet
     public function execute()
     {
         $addId = $this->getProperty('addId');
+        // Resources have numeric ids, other classes can use a string as keyname
+        $addId = $this->rememberthis->getOption('packagename') ? (string)$addId : (int)$addId;
+        $this->properties['addId'] = htmlspecialchars((string)$addId, ENT_QUOTES);
 
         return $this->rememberthis->showButton($addId, $this->getProperties());
     }

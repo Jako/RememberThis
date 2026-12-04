@@ -1,7 +1,7 @@
 {
   "name": "treehillstudio/rememberthis",
   "description": "Remember List for xPDO Objects",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "authors": [
     {
       "name": "Thomas Jakobi",
@@ -12,11 +12,11 @@
   "license": "GPL-2.0-or-later",
   "config": {
     "platform": {
-      "php": "7.2.5"
+      "php": "7.2"
     }
   },
   "require": {
-    "php": ">=7.2.5",
+    "php": ">=7.2",
     "ext-json": "*"
   },
   "autoload": {

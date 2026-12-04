@@ -19,8 +19,10 @@ const dateStr = new Date().toISOString()
 
 const copyrightRegex = new RegExp(`Copyright ${startYear}(-\\d{4})? by`, 'g');
 const copyrightReplace = `Copyright ${yearRange} by`;
-const apiRegex = new RegExp(`&copy; ${startYear}(-\\d{4})?`, 'g');
-const apiReplace = `&copy; ${yearRange}`;
+// Own copyright range: after '&copy; ' or ', ', followed by a link (or 'by' and a link) and no later year on that line.
+// This skips the ranges of previous authors, e.g. '&copy; 2015 <a>Previous Author</a>, 2015-2025 <a>Treehill Studio</a>'.
+const apiRegex = new RegExp(`(?<=&copy; |, )${startYear}(-\\d{4})?(?= (by )?<a )(?![^\\n]*\\b(19|20)\\d{2}\\b)`, 'g');
+const apiReplace = yearRange;
 const banner = `/*!\n * ${packageJson.fullname} - ${packageJson.description}\n * Version: ${packageJson.version}\n * Build date: ${dateStr}\n */\n`;
 
 let versionParts = version.split('-');
@@ -88,7 +90,8 @@ async function compileScripts(files, dest, filename) {
     const fileContents = await Promise.all(
         files.map(f => fs.readFile(f, 'utf8'))
     );
-    const minified = await minify(fileContents.join('\n'), {
+    const concatenated = fileContents.join('\n');
+    const minified = await minify(concatenated, {
         mangle: true,
         compress: true,
         format: {
@@ -97,12 +100,14 @@ async function compileScripts(files, dest, filename) {
     });
     const finalCode = banner + minified.code;
     await ensureDirExists(dest);
+    // The unminified file is loaded in debug mode
+    await fs.writeFile(path.join(dest, filename), concatenated, 'utf8');
     filename = filename.replace(/(\.\w+)$/i, '.min$1');
     await fs.writeFile(path.join(dest, filename), finalCode, 'utf8');
 }
 
 // Helper function to compile, autoprefix and minify Sass
-async function compileSass(files, intermediate, dest, filename) {
+async function compileSass(files, dest, filename) {
     console.log('Compiling Sass & processing CSS...');
     let concatenatedCss = '';
     for (const file of files) {
@@ -114,15 +119,15 @@ async function compileSass(files, intermediate, dest, filename) {
         concatenatedCss += postcssResult.css + '\n';
     }
     concatenatedCss = concatenatedCss.replace(/\/\*[\s\(\S\)]*?\*\/\n*/g, '');
-    await ensureDirExists(intermediate);
-    await fs.writeFile(path.join(intermediate, filename), concatenatedCss, 'utf8');
+    await ensureDirExists(dest);
+    // The unminified file is loaded by the snippet
+    await fs.writeFile(path.join(dest, filename), concatenatedCss, 'utf8');
     const postcssResult = await postcss([
         autoprefixer(),
         cssnano({ preset: ['default', { discardComments: { removeAll: true } }] })
     ])
         .process(concatenatedCss, { from: undefined });
     const finalCss = postcssResult.css + '\n' + banner;
-    await ensureDirExists(dest);
     filename = filename.replace(/(\.\w+)$/i, '.min$1');
     await fs.writeFile(path.join(dest, filename), finalCss, 'utf8');
 }
@@ -194,7 +199,7 @@ async function taskScripts() {
 async function taskSass() {
     await compileSass([
         'source/sass/rememberthis.scss'
-    ], 'source/css/', 'assets/components/rememberthis/css/', 'rememberthis.css');
+    ], 'assets/components/rememberthis/css/', 'rememberthis.css');
 }
 
 async function taskImages() {

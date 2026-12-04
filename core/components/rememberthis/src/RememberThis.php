@@ -2,7 +2,7 @@
 /**
  * RememberThis
  *
- * Copyright 2008-2025 by Thomas Jakobi <office@treehillstudio.com>
+ * Copyright 2008-2026 by Thomas Jakobi <office@treehillstudio.com>
  *
  * @package rememberthis
  * @subpackage classfile
@@ -44,7 +44,7 @@ class RememberThis
      * The version
      * @var string $version
      */
-    public $version = '2.4.1';
+    public $version = '2.5.0';
 
     /**
      * The class options
@@ -125,7 +125,7 @@ class RememberThis
             'includeCss' => $this->getBooleanOption('includeCss', null, true),
             'tvPrefix' => $this->getOption('tvPrefix', $options, 'tv.'),
             'ajaxLoaderImg' => $this->getOption('ajaxLoaderImg', null, ''),
-            'language' => $this->modx->getOption('language', $options, $this->modx->getOption('cultureKey')),
+            'language' => $this->getOption('language', $options) ?: $this->modx->getOption('cultureKey'),
             'languages' => ['de', 'en'],
             'notRememberRedirect' => (int)$this->modx->getOption('notRememberRedirect', $options, false),
             'argSeparator' => ($this->modx->getOption('xhtml_urls')) ? '&amp;' : '&',
@@ -143,12 +143,14 @@ class RememberThis
         $this->options['tplPath'] = $this->getOption('tplPath', $options);
 
         // Set script options
+        // Without the context, the connector uses mgr and does not know the frontend user
+        $context = isset($this->modx->context) ? $this->modx->context->get('key') : 'web';
         $this->options['scriptOptions'] = [
-            'connectorUrl' => $this->getOption('connectorUrl'),
+            'connectorUrl' => $this->getOption('connectorUrl') . '?ctx=' . rawurlencode($context),
             'language' => $this->getOption('language')
         ];
         if ($this->getOption('ajaxLoaderImg')) {
-            $this->$options['scriptOptions'] = array_merge($this->getOption('scriptOptions'), [
+            $this->options['scriptOptions'] = array_merge($this->getOption('scriptOptions'), [
                 'ajaxLoaderImg' => $this->getOption('ajaxLoaderImg')
             ]);
         }
@@ -254,12 +256,7 @@ class RememberThis
                 $this->modx->regClientCSS($this->getOption('assetsUrl') . 'css/rememberthis.css' . $version);
             }
 
-            if ($this->getOption('useCookie')) {
-                $this->getCookie();
-            }
-            if ($this->getOption('useDatabase') && $this->modx->user->id) {
-                $this->getDBRecord();
-            }
+            $this->loadList();
 
             // Add/remove items to/from the list
             $queryAdd = $this->getOption('queryAdd');
@@ -282,6 +279,23 @@ class RememberThis
     }
 
     /**
+     * Load the saved list from the cookie and the database only once, so that
+     * changes of the current request are not overwritten
+     */
+    public function loadList()
+    {
+        if (!$this->getOption('loaded', null, false)) {
+            if ($this->getOption('useCookie')) {
+                $this->getCookie();
+            }
+            if ($this->getOption('useDatabase') && $this->modx->user->id) {
+                $this->getDBRecord();
+            }
+            $this->options['loaded'] = true;
+        }
+    }
+
+    /**
      * Generate an url
      *
      * @param array $parameter Request parameters.
@@ -290,7 +304,6 @@ class RememberThis
     public function makeUrl($parameter)
     {
         $requestParameter = $this->modx->request->getParameters();
-        $identifier = $this->modx->request->getResourceIdentifier('alias');
 
         if (isset($requestParameter[$this->getOption('queryAdd')])) {
             unset($requestParameter[$this->getOption('queryAdd')]);
@@ -304,7 +317,34 @@ class RememberThis
             }
         }
 
+        $identifier = $this->getIdentifier();
+        // getParameters() does not contain the id parameter, that is needed without friendly urls
+        if (!$this->modx->getOption('friendly_urls') && isset($this->modx->resource)) {
+            $identifier = '';
+            $requestParameter = array_merge([
+                $this->modx->getOption('request_param_id', null, 'id') => $this->modx->resource->get('id')
+            ], $requestParameter);
+        }
+
         return $identifier . '?' . http_build_query(array_merge($requestParameter, $parameter), '', $this->getOption('argSeparator'));
+    }
+
+    /**
+     * Get the url encoded resource identifier of the request
+     *
+     * The identifier is a request parameter and is used in links, so each path
+     * segment is encoded to prevent cross site scripting.
+     *
+     * @return string
+     */
+    private function getIdentifier()
+    {
+        $identifier = $this->modx->request->getResourceIdentifier('alias');
+        if (!is_string($identifier)) {
+            return '';
+        }
+        // A leading slash could create a link to another host
+        return implode('/', array_map('rawurlencode', explode('/', ltrim($identifier, '/'))));
     }
 
     /**
@@ -318,9 +358,9 @@ class RememberThis
     {
         return $this->parse->getChunk($options['addTpl'], array_merge($options, [
             'rememberurl' => $this->makeUrl([$this->getOption('queryAdd') => $addId]),
-            'rememberidentifier' => $this->modx->request->getResourceIdentifier('alias'),
+            'rememberidentifier' => $this->getIdentifier(),
             'rememberqueryadd' => $this->getOption('queryAdd'),
-            'rememberid' => $addId
+            'rememberid' => htmlspecialchars((string)$addId, ENT_QUOTES)
         ]));
     }
 
@@ -334,6 +374,7 @@ class RememberThis
     {
         $options['language'] = in_array($options['language'], $this->getOption('languages')) ? $options['language'] : 'en';
         $this->modx->setOption('cultureKey', $options['language']);
+        $this->loadList();
 
         $output = [];
         if ($options['add']) {
@@ -354,7 +395,7 @@ class RememberThis
                 }
             }
             if ($this->getOption('debug')) {
-                $output['debug'] = 'DEBUG: $_SESSION[\'rememberThis\'] = ' . print_r($_SESSION['rememberThis'], true);
+                $output['debug'] = $this->logDebug();
             }
         } elseif ($options['delete']) {
             $this->delete($options['delete']);
@@ -366,7 +407,7 @@ class RememberThis
                 $output['count'] = $this->getOption('showZeroCount') ? '0' : '';
             }
             if ($this->getOption('debug')) {
-                $output['debug'] = 'DEBUG: $_SESSION["rememberThis"] = ' . print_r($_SESSION['rememberThis'], true);
+                $output['debug'] = $this->logDebug();
             }
         }
         return $output;
@@ -383,6 +424,7 @@ class RememberThis
         $output = [];
 
         // Generate the list
+        $output['list'] = [];
         $list = [];
         if (!$options['hash']) {
             $list = $_SESSION['rememberThis'];
@@ -410,7 +452,7 @@ class RememberThis
         if (!count($list)) {
             if (!$this->getOption('notRememberRedirect')) {
                 $output['result'] = $this->parse->getChunk($options['wrapperTpl'], array_merge($options, [
-                    'wrapper' => $this->parse->getChunk($options['noResultsTpl']),
+                    'wrapper' => $this->parse->getChunk($options['noResultsTpl'], $options),
                     'count' => $this->getOption('showZeroCount') ? '0' : ''
                 ]));
             } else {
@@ -432,7 +474,7 @@ class RememberThis
 
         // Generate debug information
         if ($this->getOption('debug')) {
-            $output['debug'] = 'DEBUG: $_SESSION["rememberThis"] = ' . print_r($_SESSION['rememberThis'], true);
+            $output['debug'] = $this->logDebug();
         }
         return $output;
     }
@@ -453,7 +495,7 @@ class RememberThis
             if ($tpl != '') {
                 $fields = array_merge($element['element'], [
                     'deleteurl' => $this->makeUrl([$this->getOption('queryDelete') => $key + 1]),
-                    'deleteidentifier' => $this->modx->request->getResourceIdentifier('alias'),
+                    'deleteidentifier' => $this->getIdentifier(),
                     'deleteid' => $key + 1,
                     'rowid' => $key + 1,
                     'iteration' => $iteration
@@ -485,9 +527,27 @@ class RememberThis
     private function add($docId, $properties = [])
     {
         $found = 0;
+        $where = $this->getWhere();
+        if ($where === null) {
+            return false;
+        }
         if (!$this->getOption('packagename')) {
             // no packagename -> resource
-            $resource = $this->modx->getObject('modResource', ['id' => $docId]);
+            // The add request is anonymous, so unpublished and deleted resources are not allowed
+            $c = $this->modx->newQuery('modResource');
+            $c->where([
+                'id' => $docId,
+                'published' => true,
+                'deleted' => false
+            ]);
+            if ($where) {
+                // Grouped, so that OR conditions can't bypass the other conditions
+                $c->where([$where]);
+            }
+            $resource = $this->modx->getObject('modResource', $c);
+            if (!$resource) {
+                return false;
+            }
             $tvs = [];
             /** @var modTemplateVar[] $templateVars */
             $templateVars = $resource->getMany('TemplateVars');
@@ -526,6 +586,10 @@ class RememberThis
                 }
             }
             $c->where([$this->getOption('keyname') => $docId]);
+            if ($where) {
+                // Grouped, so that OR conditions can't bypass the key condition
+                $c->where([$where]);
+            }
 
             $resource = $this->modx->getObject($this->getOption('classname'), $c);
             if ($resource) {
@@ -536,7 +600,9 @@ class RememberThis
                     if ($joinOnes) {
                         foreach ($joinOnes as $join) {
                             $values = $resource->getOne($join);
-                            $joinvalues[$join] = $values->toArray();
+                            if ($values) {
+                                $joinvalues[$join] = $values->toArray();
+                            }
                         }
                     }
                     $row = array_merge($joinvalues, $resource->toArray());
@@ -565,7 +631,8 @@ class RememberThis
         }
 
         foreach ($_SESSION['rememberThis'] as $element) {
-            if (!count(array_diff_assoc($element['element'], $newElement))) {
+            // itemproperties can contain arrays and is already compared with the properties string
+            if (!count(array_diff_assoc(array_diff_key($element['element'], ['itemproperties' => '']), $newElement))) {
                 $found = 1;
             }
         }
@@ -582,6 +649,26 @@ class RememberThis
         } else {
             return false;
         }
+    }
+
+    /**
+     * Get the where clause, that filters the elements that can be added
+     *
+     * @return array|null Null, if the system setting is invalid. Nothing can be
+     * added then, because the filter should not be ignored.
+     */
+    private function getWhere()
+    {
+        $value = trim((string)$this->getOption('where', null, ''));
+        if ($value === '') {
+            return [];
+        }
+        $where = json_decode($value, true);
+        if (!is_array($where)) {
+            $this->modx->log(xPDO::LOG_LEVEL_ERROR, 'The where system setting does not contain a valid JSON object', '', 'RememberThis');
+            return null;
+        }
+        return $where;
     }
 
     /**
@@ -642,28 +729,104 @@ class RememberThis
     }
 
     /**
-     * Get the remembered list from cookie
+     * Get the remembered list referenced by the cookie
+     *
+     * The cookie contains only a random token. The list is stored in the cache,
+     * because it can be larger than a cookie and must not be modifiable.
      */
     private function getCookie()
     {
-        $cookieName = $this->getOption('cookieName');
-        if (isset($_COOKIE[$cookieName])) {
-            $_SESSION['rememberThis'] = json_decode($_COOKIE[$cookieName], true);
+        $token = $this->getCookieToken();
+        $data = $token ? $this->modx->getCacheManager()->get($token, $this->getCacheOptions()) : null;
+        if (isset($data['list']) && is_array($data['list'])) {
+            $_SESSION['rememberThis'] = $data['list'];
+            // A used list should not expire. Save only once a day.
+            if ($data['saved'] <= time() - 86400) {
+                $this->setCookie();
+            }
         }
     }
 
     /**
-     * Set the cookie from the remembered list
+     * Save the remembered list in the cache and set the cookie
      */
     private function setCookie()
     {
         $cookieName = $this->getOption('cookieName');
+        $cacheManager = $this->modx->getCacheManager();
+        $token = $this->getCookieToken();
         if (!empty($_SESSION['rememberThis'])) {
-            setcookie($cookieName, json_encode($_SESSION['rememberThis']), strtotime('+' . $this->getOption('cookieExpireDays') . ' DAY'), '/');
-            $_COOKIE[$cookieName] = json_encode($_SESSION['rememberThis']);
+            // Don't use a token, that does not reference a stored list
+            if (!$token || !$cacheManager->get($token, $this->getCacheOptions())) {
+                $token = bin2hex(random_bytes(16));
+            }
+            $data = [
+                'saved' => time(),
+                'list' => $_SESSION['rememberThis']
+            ];
+            if (!$cacheManager->set($token, $data, $this->getCookieLifetime(), $this->getCacheOptions())) {
+                $this->modx->log(xPDO::LOG_LEVEL_ERROR, 'Could not save the list in the cache', '', 'RememberThis');
+                return;
+            }
+            setcookie($cookieName, $token, time() + $this->getCookieLifetime(), '/', '', false, true);
+            $_COOKIE[$cookieName] = $token;
+            // Clean up occasionally, because expired files are only removed, when they are read
+            if (random_int(1, 100) === 1) {
+                $this->cleanupCache();
+            }
         } else {
+            if ($token) {
+                $cacheManager->delete($token, $this->getCacheOptions());
+            }
             setcookie($cookieName, '', time() - 3600, '/');
             unset($_COOKIE[$cookieName]);
+        }
+    }
+
+    /**
+     * Get the token of the cookie
+     *
+     * @return string An empty string, if the cookie does not contain a valid token
+     */
+    private function getCookieToken()
+    {
+        $token = $_COOKIE[$this->getOption('cookieName')] ?? '';
+        // The token is used as file name
+        return (is_string($token) && preg_match('/^[a-f0-9]{32}$/D', $token)) ? $token : '';
+    }
+
+    /**
+     * Get the lifetime of the cookie and the cached list in seconds
+     *
+     * @return int
+     */
+    private function getCookieLifetime()
+    {
+        return max(1, (int)$this->getOption('cookieExpireDays')) * 86400;
+    }
+
+    /**
+     * Get the options of the cache partition
+     *
+     * @return array
+     */
+    private function getCacheOptions()
+    {
+        return [xPDO::OPT_CACHE_KEY => $this->namespace];
+    }
+
+    /**
+     * Remove the expired files of the cache partition
+     */
+    private function cleanupCache()
+    {
+        $expired = time() - $this->getCookieLifetime();
+        $files = glob($this->modx->getCacheManager()->getCachePath() . $this->namespace . '/*.cache.php');
+        foreach ($files ?: [] as $file) {
+            // Another request could have removed the file already
+            if (is_file($file) && filemtime($file) < $expired) {
+                @unlink($file);
+            }
         }
     }
 
@@ -680,7 +843,12 @@ class RememberThis
             if ($list->get('createdon') && strtotime($list->get('createdon')) <= strtotime('-30 day')) {
                 $list->remove();
             } else {
-                $_SESSION['rememberThis'] = $list->get('list');
+                $_SESSION['rememberThis'] = $list->get('list') ?: [];
+                // A used list should not expire. Save only once a day.
+                if (strtotime((string)$list->get('createdon')) <= strtotime('-1 day')) {
+                    $list->set('createdon', time());
+                    $list->save();
+                }
             }
         }
     }
@@ -696,22 +864,38 @@ class RememberThis
             'hash:IS' => null
         ])) {
             $list = $this->modx->newObject('RememberThisList');
-            $list->fromArray([
-                'user_id' => $this->modx->user->id,
-                'createdon' => time()
-            ]);
+            $list->set('user_id', $this->modx->user->id);
         }
+        // The date of the last use, the list expires 30 days after it
+        $list->set('createdon', time());
         $list->set('list', $_SESSION['rememberThis']);
         $list->save();
     }
 
     /**
+     * Write the debug information to the MODX error log
+     *
+     * @return string The debug information
+     */
+    private function logDebug()
+    {
+        $debug = 'DEBUG: $_SESSION["rememberThis"] = ' . print_r($_SESSION['rememberThis'], true);
+        // Logged as error, because lower log levels are not logged by default
+        $this->modx->log(xPDO::LOG_LEVEL_ERROR, $debug, '', 'RememberThis');
+
+        return $debug;
+    }
+
+    /**
      * Strip HTML & MODX tags
-     * @param string $string
-     * @return string
+     * @param string|array $string
+     * @return string|array
      */
     function stripTags($string)
     {
+        if (is_array($string)) {
+            return array_map([$this, 'stripTags'], $string);
+        }
         $string = strip_tags($string);
         return preg_replace('/\[\[([^\[\]]++|(?R))*?]]/s', '', $string);
     }

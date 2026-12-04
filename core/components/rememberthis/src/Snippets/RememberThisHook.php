@@ -48,6 +48,7 @@ class RememberThisHook extends Hook
             'saveList' => $this->getProperty('saveList'),
             'hash' => $this->getProperty('hash'),
         ];
+        $this->rememberthis->loadList();
         $result = $this->rememberthis->showList($properties);
         if ($this->getProperty('jsonList')) {
             $this->hook->setValue('rememberthis', json_encode($result['list']));

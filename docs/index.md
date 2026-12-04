@@ -12,14 +12,17 @@ the session based list and shows a link to add elements to the list.
 
 * Small session based remembering snippet solution. 
 * Display the session based list and show a link to add elements to the list.
-* The data added to the list could be retreived from MODX resources or from xPDO packages.
+* The data added to the list could be retrieved from MODX resources or from xPDO packages.
 * Adding and removing elements from the list could be made by url params or by AJAX.
 * jQuery AJAX script with extendable callbacks.
 * FormIt hooks to mail the remembered list.
 
+The default script needs [jQuery](https://jquery.com/) and the default
+templates use [Font Awesome](https://fontawesome.com/) icons.
+
 ### License
 
-The project is licensed under the [GPLv2 license](https://github.com/Jako/RememberThis/LICENSE.md).
+The project is licensed under the [GPLv2 license](https://github.com/Jako/RememberThis/blob/master/LICENSE.md).
 
 ### Translations [![Default Lexicon](https://hosted.weblate.org/widget/modx-extras/rememberthis/standard/svg-badge.svg)](https://hosted.weblate.org/projects/modx-extras/rememberthis/)
 

@@ -30,7 +30,7 @@ $xpdo_meta_map['RememberThisList']= array (
     ),
     'list' => 
     array (
-      'dbtype' => 'text',
+      'dbtype' => 'mediumtext',
       'phptype' => 'json',
       'null' => true,
     ),
