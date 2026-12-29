@@ -881,6 +881,10 @@ attributes with the same names:</p>
 <td>rememberqueryadd</td>
 <td>The query parameter to add an element to the list<sup id="fnref:3"><a class="footnote-ref" href="#fn:3">3</a></sup>.</td>
 </tr>
+<tr>
+<td>rememberidentifier</td>
+<td>The url encoded resource identifier of the current request.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="rememberthislist">RememberThisList</h3>
@@ -926,7 +930,10 @@ attributes with the same names:</p>
 </tr>
 </tbody>
 </table>
-<p>The snippet tries to display a list from the database if the query parameter <code>rememberthis</code> is not empty.</p>
+<p>If the query parameter <code>rememberthis</code> contains the hash of a saved list, this
+list is copied to the own list of the visitor and displayed. It replaces the list
+the visitor had before. Items can be added to and removed from the copy, the
+saved list is not changed.</p>
 <h4 id="placeholders_1">Placeholders</h4>
 <p>The following placeholders are available in the <strong>rowTpl</strong> template chunk:</p>
 <table>
@@ -956,6 +963,10 @@ attributes with the same names:</p>
 <tr>
 <td>deleteid</td>
 <td>The row ID to delete this element from the list.</td>
+</tr>
+<tr>
+<td>deleteidentifier</td>
+<td>The url encoded resource identifier of the current request, empty in rows added by AJAX.</td>
 </tr>
 <tr>
 <td>rowid</td>
