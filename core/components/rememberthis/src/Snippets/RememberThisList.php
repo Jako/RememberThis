@@ -38,7 +38,8 @@ class RememberThisList extends Snippet
         $init = $this->rememberthis->getOption('init', null, false);
         $this->rememberthis->init();
 
-        $this->properties['hash'] = $this->modx->getOption('rememberthis', $_REQUEST, false, true);
+        // A shared list is copied in init()
+        $this->properties['hash'] = false;
 
         $result = $this->rememberthis->showList($this->getProperties());
         if ($this->getProperty('jsonList')) {

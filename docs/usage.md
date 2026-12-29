@@ -35,11 +35,12 @@ attributes with the same names:
 
 The following placeholders are available in the **addTpl** template chunk:
 
-| Placeholder      | Description                                            |
-|------------------|--------------------------------------------------------|
-| rememberurl      | Link to add an xPDO object as element to the list.     |
-| rememberid       | The identifier to reference the added element.         |
-| rememberqueryadd | The query parameter to add an element to the list[^3]. |
+| Placeholder        | Description                                                 |
+|--------------------|-------------------------------------------------------------|
+| rememberurl        | Link to add an xPDO object as element to the list.          |
+| rememberid         | The identifier to reference the added element.              |
+| rememberqueryadd   | The query parameter to add an element to the list[^3].      |
+| rememberidentifier | The url encoded resource identifier of the current request. |
 
 [^3]: The placeholder rememberqueryadd is filled with the `queryAdd` system setting.
 
@@ -56,7 +57,10 @@ This snippet will display the remembered list. It has the following properties:
 | tplPath      | Base path for template chunks using @FILE binding.                                                       | (system setting) |
 | wrapperTpl   | Wrapper template for the outer output or the empty output.                                               | (system setting) |
 
-The snippet tries to display a list from the database if the query parameter `rememberthis` is not empty.
+If the query parameter `rememberthis` contains the hash of a saved list, this
+list is copied to the own list of the visitor and displayed. It replaces the list
+the visitor had before. Items can be added to and removed from the copy, the
+saved list is not changed.
 
 [^4]: The identifier is set by the `keyname` system setting, if the xPDO object package and classname is used.
 
@@ -71,6 +75,7 @@ The following placeholders are available in the **rowTpl** template chunk:
 | itemtitle   | The title of the added element. This title is rendered with the chunk referenced by the `itemTitleTpl` system setting[^5] |
 | deleteurl   | The url to delete this element from the list.                                                                             |
 | deleteid    | The row ID to delete this element from the list.                                                                          |
+| deleteidentifier | The url encoded resource identifier of the current request, empty in rows added by AJAX.                                  |
 | rowid       | The row ID of the element.                                                                                                |
 | iteration   | The position of the element in the output, starting with 0.                                                               |
 

@@ -6,7 +6,7 @@ Remember list for MODX Revolution.
 
 ## Features
 
-RememberThis is small session based remembering snippet solution for MODX 
+RememberThis is a small session based remembering snippet solution for MODX 
 Revolution. It displays the session based list and a link to add elements to
 the list.
 

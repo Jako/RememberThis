@@ -44,7 +44,7 @@ class RememberThis
      * The version
      * @var string $version
      */
-    public $version = '2.5.0';
+    public $version = '2.5.1';
 
     /**
      * The class options
@@ -258,6 +258,11 @@ class RememberThis
 
             $this->loadList();
 
+            // Copy a shared list before the changes of this request are made
+            if (isset($_REQUEST['rememberthis'])) {
+                $this->loadSharedList($_REQUEST['rememberthis']);
+            }
+
             // Add/remove items to/from the list
             $queryAdd = $this->getOption('queryAdd');
             if (isset($_REQUEST[$queryAdd])) {
@@ -296,6 +301,35 @@ class RememberThis
     }
 
     /**
+     * Copy a saved list, that is referenced by a hash, to the own list
+     *
+     * @param mixed $hash
+     */
+    public function loadSharedList($hash)
+    {
+        // The hash is created with md5
+        if (!is_string($hash) || !preg_match('/^[a-f0-9]{32}$/D', $hash)) {
+            return;
+        }
+        /** @var RememberThisList $listObject */
+        $listObject = $this->modx->getObject('RememberThisList', [
+            'hash' => $hash
+        ]);
+        if (!$listObject) {
+            return;
+        }
+        // The own list must not overwrite the copy afterwards
+        $this->loadList();
+        $_SESSION['rememberThis'] = $listObject->get('list') ?: [];
+        if ($this->getOption('useCookie')) {
+            $this->setCookie();
+        }
+        if ($this->getOption('useDatabase') && $this->modx->user->id) {
+            $this->setDBRecord();
+        }
+    }
+
+    /**
      * Generate an url
      *
      * @param array $parameter Request parameters.
@@ -311,6 +345,8 @@ class RememberThis
         if (isset($requestParameter[$this->getOption('queryDelete')])) {
             unset($requestParameter[$this->getOption('queryDelete')]);
         }
+        // The shared list is already copied and would overwrite the change
+        unset($requestParameter['rememberthis']);
         foreach ($requestParameter as $key => $value) {
             if (strpos($key, $this->getOption('queryAdd') . 'property_') === 0) {
                 unset($requestParameter[$key]);
@@ -383,6 +419,7 @@ class RememberThis
                 $fields = array_merge($_SESSION['rememberThis'][$index]['element'], [
                     'deleteurl' => $this->modx->makeUrl($this->modx->getOption('site_start'), '', [$this->getOption('queryDelete') => $index + 1]),
                     'deleteid' => $index + 1,
+                    'rowid' => $index + 1,
                     'iteration' => count($_SESSION['rememberThis']) - 1
                 ]);
                 $output['result'] = $this->parse->getChunk($this->getOption('rowTpl'), array_merge($this->options, $fields));
@@ -425,18 +462,10 @@ class RememberThis
 
         // Generate the list
         $output['list'] = [];
-        $list = [];
-        if (!$options['hash']) {
-            $list = $_SESSION['rememberThis'];
-        } else {
-            $listObject = $this->modx->getObject('RememberThisList', [
-                'hash' => $options['hash']
-            ]);
-            if ($listObject) {
-                $list = $listObject->get('list');
-                $_SESSION['rememberThis'] = $list;
-            }
+        if (!empty($options['hash'])) {
+            $this->loadSharedList($options['hash']);
         }
+        $list = $_SESSION['rememberThis'];
         foreach ($list as $element) {
             if (isset($element['element']['itemproperties']) && !empty($element['element']['itemproperties'])) {
                 $output['list'][] = [

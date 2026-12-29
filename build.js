@@ -124,7 +124,7 @@ async function compileSass(files, dest, filename) {
     await fs.writeFile(path.join(dest, filename), concatenatedCss, 'utf8');
     const postcssResult = await postcss([
         autoprefixer(),
-        cssnano({ preset: ['default', { discardComments: { removeAll: true } }] })
+        cssnano({ options: { discardComments: { removeAll: true } } })
     ])
         .process(concatenatedCss, { from: undefined });
     const finalCss = postcssResult.css + '\n' + banner;
